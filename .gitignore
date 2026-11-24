@@ -1,0 +1,294 @@
+
+# ============================================================
+# NAS Indexer - Public Repository Exclusion Policy
+# ============================================================
+
+# ------------------------------------------------------------
+# Environment Variables and Secrets
+# ------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.template
+
+.envrc
+secrets/
+credentials/
+.secret/
+.netrc
+.git-credentials
+credentials.json
+secrets.json
+secrets.yaml
+secrets.yml
+
+# Certificates and Private Keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+id_ecdsa
+.ssh/
+
+# ------------------------------------------------------------
+# Python Virtual Environments
+# ------------------------------------------------------------
+.venv/
+venv/
+ENV/
+env/
+.virtualenv/
+
+# Python Bytecode and Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.python_history
+
+# Python Build and Distribution
+build/
+dist/
+develop-eggs/
+eggs/
+.eggs/
+*.egg-info/
+*.egg
+MANIFEST
+pip-wheel-metadata/
+
+# ------------------------------------------------------------
+# Testing, Coverage and Code Quality
+# ------------------------------------------------------------
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyright/
+.tox/
+.nox/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+test-results/
+reports/local/
+.bandit-report.json
+
+# ------------------------------------------------------------
+# Production NAS Data
+# ------------------------------------------------------------
+/nas/
+/mnt/
+/mounts/
+/shares/
+/data/
+/input/
+/documents/
+/production/
+/datasets/
+/raw/
+/processed/
+/staging/
+/quarantine/
+
+# Local NAS metadata and inventories
+/nas-inventory/
+/file-manifests/
+/scan-results/
+/document-metadata/
+
+# ------------------------------------------------------------
+# Generated Obsidian Content
+# ------------------------------------------------------------
+/vault/
+/vaults/
+/obsidian/
+/output/
+/outputs/
+/generated/
+/exports/
+/attachments/
+
+.obsidian/
+.trash/
+
+# ------------------------------------------------------------
+# Database and Persistent Application State
+# ------------------------------------------------------------
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite-journal
+*.sqlite3-journal
+
+/db-data/
+/postgres-data/
+/redis-data/
+/database-data/
+/storage/
+/state/
+/checkpoints/
+/backups/
+/volumes/
+/indexes/
+/vector-store/
+
+# Database Dumps
+*.dump
+*.sql.gz
+*.sql.bak
+
+# ------------------------------------------------------------
+# Docker and Production Infrastructure
+# ------------------------------------------------------------
+compose.override.yaml
+compose.override.yml
+compose.production.yaml
+compose.production.yml
+compose.local.yaml
+compose.local.yml
+
+docker-compose.override.yaml
+docker-compose.override.yml
+docker-compose.production.yaml
+docker-compose.production.yml
+
+.docker/
+/docker-data/
+/container-data/
+/deployment/local/
+/deployment/production/
+
+# ------------------------------------------------------------
+# Local and Production Configuration
+# ------------------------------------------------------------
+config.local.*
+config.production.*
+settings.local.*
+settings.production.*
+
+/config/local/
+/config/production/
+/inventory/local/
+/inventory/production/
+
+# ------------------------------------------------------------
+# Local AI, OCR and Machine Learning
+# ------------------------------------------------------------
+/models/
+/model-cache/
+/embeddings/
+/huggingface/
+/ocr-cache/
+/ollama/
+/chroma-data/
+/qdrant-data/
+
+.cache/
+.huggingface/
+
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.pkl
+*.joblib
+
+# ------------------------------------------------------------
+# Logs, Temporary Files and Runtime Data
+# ------------------------------------------------------------
+/logs/
+/tmp/
+/temp/
+/runtime/
+/cache/
+/spool/
+
+*.log
+*.log.*
+*.pid
+*.sock
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+*.old
+*.orig
+
+# ------------------------------------------------------------
+# Private Documents and Local Documentation
+# ------------------------------------------------------------
+/private/
+/personal/
+/docs/private/
+/docs/internal/
+/docs/local/
+/docs/production/
+
+# ------------------------------------------------------------
+# AI Agent Local Configuration and State
+# ------------------------------------------------------------
+.codex/
+.claude/
+.cursor/
+.aider*
+.mcp.json
+
+AGENTS.local.md
+PROJECT_SPEC.local.md
+AGENTS.override.md
+
+# ------------------------------------------------------------
+# Infrastructure as Code - Future Implementation
+# ------------------------------------------------------------
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!example.tfvars
+!example.tfvars.json
+
+.ansible/
+.ansible-vault-password
+vault-password.txt
+
+# ------------------------------------------------------------
+# IDE and Editor Configuration
+# ------------------------------------------------------------
+.vscode/
+.idea/
+*.code-workspace
+.history/
+.spyderproject
+.spyproject
+
+# ------------------------------------------------------------
+# Operating System Files
+# ------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.directory
+*~
+
+# ============================================================
+# END OF EXCLUSION POLICY
+# ============================================================
