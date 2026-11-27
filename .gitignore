@@ -1,4 +1,3 @@
-
 # ============================================================
 # NAS Indexer - Public Repository Exclusion Policy
 # ============================================================
@@ -17,10 +16,19 @@ credentials/
 .secret/
 .netrc
 .git-credentials
+.gitconfig
+.npmrc
+.pypirc
+
 credentials.json
 secrets.json
 secrets.yaml
 secrets.yml
+
+*.credentials
+*.secrets
+*.secret
+*.token
 
 # Certificates and Private Keys
 *.pem
@@ -29,10 +37,23 @@ secrets.yml
 *.pfx
 *.jks
 *.keystore
+
 id_rsa
 id_ed25519
 id_ecdsa
+id_dsa
 .ssh/
+
+# Cloud Credentials and Infrastructure Authentication
+.aws/
+.azure/
+.kube/
+.config/gcloud/
+.config/gh/
+
+application_default_credentials.json
+service-account.json
+service-account-key.json
 
 # ------------------------------------------------------------
 # Python Virtual Environments
@@ -71,13 +92,29 @@ pip-wheel-metadata/
 .tox/
 .nox/
 .hypothesis/
+
 .coverage
 .coverage.*
 coverage.xml
 htmlcov/
+
 test-results/
 reports/local/
+reports/private/
+reports/security/
 .bandit-report.json
+
+# Synthetic Indexer Runtime Fixtures
+.nas-indexer-demo.*/
+.nas-indexer-test.*/
+.nas-indexer-benchmark.*/
+
+/tests/generated/
+/tests/runtime/
+/tests/output/
+/tests/state/
+/tests/private/
+/tests/production/
 
 # ------------------------------------------------------------
 # Production NAS Data
@@ -117,13 +154,20 @@ reports/local/
 .obsidian/
 .trash/
 
+# Indexer temporary note publication artifacts
+.nas-indexer-*
+
 # ------------------------------------------------------------
 # Database and Persistent Application State
 # ------------------------------------------------------------
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
+
 *.sqlite
 *.sqlite3
+
 *.sqlite-wal
 *.sqlite-shm
 *.sqlite3-wal
@@ -143,10 +187,15 @@ reports/local/
 /indexes/
 /vector-store/
 
-# Database Dumps
+# Database Dumps and Backups
 *.dump
 *.sql.gz
 *.sql.bak
+*.sql.zip
+*.sql.xz
+*.sql.backup
+*.sqlite.backup
+*.sqlite3.backup
 
 # ------------------------------------------------------------
 # Docker and Production Infrastructure
@@ -162,6 +211,8 @@ docker-compose.override.yaml
 docker-compose.override.yml
 docker-compose.production.yaml
 docker-compose.production.yml
+docker-compose.local.yaml
+docker-compose.local.yml
 
 .docker/
 /docker-data/
@@ -174,17 +225,25 @@ docker-compose.production.yml
 # ------------------------------------------------------------
 config.local.*
 config.production.*
+config.private.*
+
 settings.local.*
 settings.production.*
+settings.private.*
 
 /config/local/
 /config/production/
+/config/private/
+
 /inventory/local/
 /inventory/production/
+/inventory/private/
 
 # ------------------------------------------------------------
 # Local AI, OCR and Machine Learning
 # ------------------------------------------------------------
+/AGENTS.md
+/PROJECT_SPEC.md
 /models/
 /model-cache/
 /embeddings/
@@ -237,19 +296,38 @@ settings.production.*
 /docs/internal/
 /docs/local/
 /docs/production/
+/docs/security/private/
+/docs/audits/private/
+
+*.private.md
+*.internal.md
+*.local.md
 
 # ------------------------------------------------------------
 # AI Agent Local Configuration and State
 # ------------------------------------------------------------
+.agents/
 .codex/
 .claude/
 .cursor/
 .aider*
 .mcp.json
 
+# Local agent instructions and overrides
 AGENTS.local.md
-PROJECT_SPEC.local.md
+AGENTS.private.md
 AGENTS.override.md
+
+PROJECT_SPEC.local.md
+PROJECT_SPEC.private.md
+PROJECT_SPEC.override.md
+
+# Agent session artifacts
+/agent-logs/
+/agent-sessions/
+/agent-reports/
+/agent-artifacts/
+/agent-memory/
 
 # ------------------------------------------------------------
 # Infrastructure as Code - Future Implementation
@@ -260,6 +338,7 @@ AGENTS.override.md
 *.tfplan
 *.tfvars
 *.tfvars.json
+
 !example.tfvars
 !example.tfvars.json
 

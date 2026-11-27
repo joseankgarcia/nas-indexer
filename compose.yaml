@@ -1,0 +1,30 @@
+services:
+  nas-indexer:
+    build: .
+    user: "${NAS_INDEXER_UID:?Set a non-root UID}:${NAS_INDEXER_GID:?Set a non-root GID}"
+    read_only: true
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 32
+    mem_limit: 512m
+    cpus: 1
+    volumes:
+      - type: bind
+        source: ${NAS_SOURCE_DIR:?Set the existing NAS mount path}
+        target: /source
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NAS_VAULT_DIR:?Set the generated vault path}
+        target: /vault
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NAS_STATE_DIR:?Set the local state directory}
+        target: /state
+        bind:
+          create_host_path: false

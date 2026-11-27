@@ -1,0 +1,1 @@
+"""Local NAS document indexing."""

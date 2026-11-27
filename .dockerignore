@@ -1,0 +1,4 @@
+**
+!Dockerfile
+!nas_indexer/
+!nas_indexer/*.py
