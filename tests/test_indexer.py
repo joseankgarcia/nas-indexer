@@ -1,4 +1,6 @@
 import os
+import io
+import json
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -6,6 +8,8 @@ import sys
 import tempfile
 import unittest
 import zipfile
+
+from nas_indexer.conversion import convert
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +23,9 @@ class IndexerTests(unittest.TestCase):
         self.state = workspace / "state" / "index.sqlite3"
         self.source.mkdir()
         self.output.mkdir()
+        self.output.chmod(0o700)
         self.state.parent.mkdir()
+        self.state.parent.chmod(0o700)
 
     def run_indexer(self, *args, output=None, expected=0):
         result = subprocess.run(
@@ -73,18 +79,28 @@ class IndexerTests(unittest.TestCase):
         generated = note.read_bytes()
         note.unlink()
 
-        self.run_indexer()
+        self.run_indexer("--confirm-empty")
         self.assertEqual(note.read_bytes(), generated)
         original.unlink()
-        self.run_indexer()
-        self.assertEqual(note.read_bytes(), generated)
+        self.run_indexer("--confirm-empty")
+        missing = note.read_text(encoding="utf-8")
+        self.assertIn("Synthetic agenda", missing)
+        self.assertIn('source_status: "missing"', missing)
+        self.assertIn("> **Source missing:**", missing)
+        missing_stat = note.stat()
+        self.run_indexer("--confirm-empty")
+        self.assertEqual(note.stat().st_ino, missing_stat.st_ino)
+        self.assertEqual(note.stat().st_mtime_ns, missing_stat.st_mtime_ns)
         with sqlite3.connect(self.state) as db:
             statuses = dict(db.execute("SELECT path, status FROM entries"))
         self.assertEqual(statuses, {"agenda.txt": "missing"})
 
         original.write_text("Agenda recovered from a snapshot", encoding="utf-8")
         self.run_indexer()
-        self.assertIn("Agenda recovered from a snapshot", note.read_text(encoding="utf-8"))
+        restored = note.read_text(encoding="utf-8")
+        self.assertIn("Agenda recovered from a snapshot", restored)
+        self.assertIn('source_status: "present"', restored)
+        self.assertNotIn("> **Source missing:**", restored)
         with sqlite3.connect(self.state) as db:
             statuses = dict(db.execute("SELECT path, status FROM entries"))
         self.assertEqual(statuses, {"agenda.txt": "active"})
@@ -129,7 +145,7 @@ class IndexerTests(unittest.TestCase):
         original.unlink()
         (self.source / "corrupt.docx").write_bytes(b"invalid archive")
 
-        self.run_indexer(expected=1)
+        self.run_indexer("--confirm-mass-removal", expected=1)
         self.assertTrue((self.output / "agenda.txt.md").is_file())
         with sqlite3.connect(self.state) as db:
             self.assertEqual(db.execute("SELECT status FROM entries WHERE path='agenda.txt'").fetchone(), ("missing",))
@@ -225,6 +241,176 @@ class IndexerTests(unittest.TestCase):
         self.assertIn(fence, ("~~~~", "````"))
         self.assertEqual(fence, close_fence)
         self.assertEqual("\n".join(body), source_markdown)
+
+    def test_unexpected_empty_source_requires_confirmation(self):
+        source = self.source / "agenda.txt"
+        source.write_text("Synthetic agenda", encoding="utf-8")
+        self.run_indexer()
+        source.unlink()
+        self.run_indexer(expected=2)
+        with sqlite3.connect(self.state) as db:
+            self.assertEqual(db.execute("SELECT status FROM entries WHERE path='agenda.txt'").fetchone(), ("active",))
+        self.run_indexer("--confirm-empty")
+        with sqlite3.connect(self.state) as db:
+            self.assertEqual(db.execute("SELECT status FROM entries WHERE path='agenda.txt'").fetchone(), ("missing",))
+
+    def test_missing_publication_hash_matches_sqlite(self):
+        source = self.source / "agenda.txt"
+        source.write_text("Synthetic agenda", encoding="utf-8")
+        self.run_indexer()
+        source.unlink()
+        self.run_indexer("--confirm-empty")
+        note = self.output / "agenda.txt.md"
+        import hashlib
+        digest = hashlib.sha256(note.read_bytes()).hexdigest()
+        with sqlite3.connect(self.state) as db:
+            stored = db.execute("SELECT digest, source_status, publication_status FROM entries WHERE path='agenda.txt'").fetchone()
+        self.assertEqual(stored, (digest, "missing", "retained"))
+
+    def test_repairs_stale_missing_state_without_note_metadata(self):
+        source = self.source / "assignment.txt"
+        source.write_text("Previously extracted assignment", encoding="utf-8")
+        self.run_indexer()
+        note = self.output / "assignment.txt.md"
+        original = note.read_bytes()
+        with sqlite3.connect(self.state) as db:
+            db.execute("UPDATE entries SET status='missing', source_status='missing'")
+        source.unlink()
+        self.run_indexer("--confirm-empty", "--confirm-mass-removal")
+        repaired = note.read_text(encoding="utf-8")
+        self.assertIn("Previously extracted assignment", repaired)
+        self.assertIn('source_status: "missing"', repaired)
+        self.assertIn("> **Source missing:**", repaired)
+        self.assertNotEqual(note.read_bytes(), original)
+        import hashlib
+        with sqlite3.connect(self.state) as db:
+            digest, status, source_status = db.execute("SELECT digest, status, source_status FROM entries").fetchone()
+        self.assertEqual(digest, hashlib.sha256(note.read_bytes()).hexdigest())
+        self.assertEqual((status, source_status), ("missing", "missing"))
+        repaired_stat = note.stat()
+        self.run_indexer("--confirm-empty", "--confirm-mass-removal")
+        self.assertEqual((note.stat().st_ino, note.stat().st_mtime_ns), (repaired_stat.st_ino, repaired_stat.st_mtime_ns))
+        source.write_text("Restored assignment", encoding="utf-8")
+        self.run_indexer()
+        restored = note.read_text(encoding="utf-8")
+        self.assertIn("Restored assignment", restored)
+        self.assertIn('source_status: "present"', restored)
+        self.assertNotIn("> **Source missing:**", restored)
+
+    def test_manually_edited_note_is_not_rewritten_when_source_missing(self):
+        source = self.source / "agenda.txt"
+        source.write_text("Synthetic agenda", encoding="utf-8")
+        self.run_indexer()
+        note = self.output / "agenda.txt.md"
+        note.write_text(note.read_text(encoding="utf-8") + "\nManual annotation\n", encoding="utf-8")
+        source.unlink()
+        self.run_indexer("--confirm-empty")
+        self.assertIn("Manual annotation", note.read_text(encoding="utf-8"))
+        self.assertNotIn("> **Source missing:**", note.read_text(encoding="utf-8"))
+        with sqlite3.connect(self.state) as db:
+            self.assertEqual(db.execute("SELECT source_status, publication_status FROM entries WHERE path='agenda.txt'").fetchone(), ("missing", "conflict"))
+
+    def test_unavailable_source_does_not_mark_entries_missing(self):
+        source = self.source / "agenda.txt"
+        source.write_text("Synthetic agenda", encoding="utf-8")
+        self.run_indexer()
+        result = subprocess.run([sys.executable, "-B", "-m", "nas_indexer", "--source", str(self.source / "unavailable"), "--output", str(self.output), "--state", str(self.state)], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        with sqlite3.connect(self.state) as db:
+            self.assertEqual(db.execute("SELECT source_status FROM entries WHERE path='agenda.txt'").fetchone(), ("present",))
+
+    def test_dry_run_does_not_create_state_or_vault_notes(self):
+        (self.source / "agenda.txt").write_text("Synthetic agenda", encoding="utf-8")
+        self.run_indexer("--dry-run")
+        self.assertFalse(self.state.exists())
+        self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_selected_scope_and_exclusions_are_explicit(self):
+        (self.source / "keep").mkdir()
+        (self.source / "skip").mkdir()
+        (self.source / "keep" / "agenda.txt").write_text("Keep", encoding="utf-8")
+        (self.source / "skip" / "agenda.txt").write_text("Skip", encoding="utf-8")
+        config = self.source.parent / "policy.json"
+        config.write_text(json.dumps({"scope": "selected", "include": ["keep"], "exclude": ["keep/ignored"]}), encoding="utf-8")
+        self.run_indexer("--config", str(config))
+        self.assertTrue((self.output / "keep" / "agenda.txt.md").exists())
+        self.assertFalse((self.output / "skip" / "agenda.txt.md").exists())
+
+    def test_selected_scope_empty_include_fails_closed_without_state(self):
+        (self.source / "Public.txt").write_text("Public", encoding="utf-8")
+        config = self.source.parent / "empty.json"
+        config.write_text(json.dumps({"scope": "selected", "include": [], "exclude": []}), encoding="utf-8")
+        self.run_indexer("--config", str(config), expected=2)
+        self.assertFalse(self.state.exists())
+        self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_selected_scope_missing_include_fails_closed(self):
+        config = self.source.parent / "missing-include.json"
+        config.write_text(json.dumps({"scope": "selected"}), encoding="utf-8")
+        self.run_indexer("--config", str(config), expected=2)
+        self.assertFalse(self.state.exists())
+
+    def test_selected_scope_invalid_inclusion_values_fail_closed(self):
+        for value in ["/outside", "../outside", 7, ""]:
+            config = self.source.parent / "invalid-include.json"
+            config.write_text(json.dumps({"scope": "selected", "include": [value]}), encoding="utf-8")
+            self.run_indexer("--config", str(config), expected=2)
+        self.assertFalse(self.state.exists())
+
+    def test_single_and_multiple_directory_selection(self):
+        for directory in ("One", "Two"):
+            (self.source / directory).mkdir()
+            (self.source / directory / "note.txt").write_text(directory, encoding="utf-8")
+        config = self.source.parent / "selected.json"
+        config.write_text(json.dumps({"scope": "selected", "include": ["One"]}), encoding="utf-8")
+        self.run_indexer("--config", str(config))
+        self.assertTrue((self.output / "One" / "note.txt.md").exists())
+        self.assertFalse((self.output / "Two" / "note.txt.md").exists())
+        config.write_text(json.dumps({"scope": "selected", "include": ["One", "Two"]}), encoding="utf-8")
+        self.run_indexer("--config", str(config))
+        self.assertTrue((self.output / "Two" / "note.txt.md").exists())
+
+    def test_exclusions_override_selected_inclusions(self):
+        (self.source / "Private").mkdir()
+        (self.source / "Private" / "secret.txt").write_text("Secret", encoding="utf-8")
+        config = self.source.parent / "exclude.json"
+        config.write_text(json.dumps({"scope": "selected", "include": ["Private"], "exclude": ["Private"]}), encoding="utf-8")
+        self.run_indexer("--config", str(config))
+        self.assertFalse((self.output / "Private" / "secret.txt.md").exists())
+
+    def test_disabled_indexing_never_falls_back_to_all(self):
+        (self.source / "Private").mkdir()
+        (self.source / "Private" / "secret.txt").write_text("Secret", encoding="utf-8")
+        config = self.source.parent / "none.json"
+        config.write_text(json.dumps({"scope": "none"}), encoding="utf-8")
+        self.run_indexer("--config", str(config))
+        self.assertTrue(self.state.exists())
+        self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_invalid_scope_value_preserves_existing_state_and_vault(self):
+        (self.source / "agenda.txt").write_text("Synthetic agenda", encoding="utf-8")
+        self.run_indexer()
+        note = self.output / "agenda.txt.md"
+        note_bytes, state_bytes = note.read_bytes(), self.state.read_bytes()
+        config = self.source.parent / "invalid-scope.json"
+        config.write_text(json.dumps({"scope": "everything", "include": []}), encoding="utf-8")
+        self.run_indexer("--config", str(config), expected=2)
+        self.assertEqual(note.read_bytes(), note_bytes)
+        self.assertEqual(self.state.read_bytes(), state_bytes)
+
+    def test_state_permissions_are_fail_closed(self):
+        self.state.parent.chmod(0o755)
+        (self.source / "agenda.txt").write_text("Synthetic agenda", encoding="utf-8")
+        self.run_indexer(expected=2)
+
+    def test_docx_member_budget_is_enforced(self):
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, "w") as archive:
+            archive.writestr("word/document.xml", "<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:body/></w:document>")
+            for index in range(2048):
+                archive.writestr(f"word/extra-{index}.xml", "x")
+        with self.assertRaises(ValueError):
+            convert("oversized.docx", io.BytesIO(payload.getvalue()), 1024 * 1024)
 
 
 if __name__ == "__main__":

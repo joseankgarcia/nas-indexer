@@ -187,6 +187,11 @@ reports/security/
 /indexes/
 /vector-store/
 
+# Synthetic test environments
+/.phase3-demo.*/
+/.nas-indexer-demo.*/
+/tmp*/
+
 # Database Dumps and Backups
 *.dump
 *.sql.gz
@@ -295,9 +300,10 @@ settings.private.*
 /docs/private/
 /docs/internal/
 /docs/local/
+/docs/setup/
 /docs/production/
 /docs/security/private/
-/docs/audits/private/
+/docs/audits/
 
 *.private.md
 *.internal.md
