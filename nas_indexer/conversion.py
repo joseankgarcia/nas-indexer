@@ -133,6 +133,10 @@ def _fenced_text(content: str, max_bytes: int) -> str:
     return result if len(result.encode("utf-8")) <= max_bytes else "*Metadata only. The extracted text exceeds the output limit.*\n"
 
 
+def _pdf_metadata(message: str) -> str:
+    return f"*Metadata only. {message}*\n"
+
+
 def pdf_executable() -> str | None:
     candidate = shutil.which("pdftotext") if hasattr(os, "memfd_create") else None
     if candidate is None: return None
@@ -155,7 +159,13 @@ def convert(name: str, source: BinaryIO, max_bytes: int) -> tuple[str, str]:
         try: content = _docx_text(data, max_bytes)
         except (zipfile.BadZipFile, ET.ParseError, EOFError, LookupError, RuntimeError, zlib.error) as error:
             raise ValueError("DOCX archive or document XML is invalid") from error
-    elif executable is not None: content = _pdf_text(executable, data, max_bytes)
+    elif executable is not None:
+        try:
+            content = _pdf_text(executable, data, max_bytes)
+        except (OSError, ValueError) as error:
+            return classification, _pdf_metadata(f"PDF extraction failed: {error}")
     else: content = _decode_text(data)
     if content is None: return classification, "*Metadata only. The extracted text or XML exceeds the extraction limit.*\n"
+    if classification == "pdf" and not content.strip():
+        return classification, _pdf_metadata("PDF contains no extractable text.")
     return classification, _fenced_text(content, max_bytes)

@@ -2,3 +2,5 @@
 !Dockerfile
 !nas_indexer/
 !nas_indexer/*.py
+.phase4-synthetic.*/
+phase4-synthetic.*/

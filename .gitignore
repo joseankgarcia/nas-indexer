@@ -105,6 +105,8 @@ reports/security/
 .bandit-report.json
 
 # Synthetic Indexer Runtime Fixtures
+.phase4-synthetic.*/
+phase4-synthetic.*/
 .nas-indexer-demo.*/
 .nas-indexer-test.*/
 .nas-indexer-benchmark.*/
@@ -189,6 +191,7 @@ reports/security/
 
 # Synthetic test environments
 /.phase3-demo.*/
+/.phase4-synthetic.*/
 /.nas-indexer-demo.*/
 /tmp*/
 
@@ -301,6 +304,7 @@ settings.private.*
 /docs/internal/
 /docs/local/
 /docs/setup/
+/docs/prompts/
 /docs/production/
 /docs/security/private/
 /docs/audits/
@@ -377,3 +381,13 @@ $RECYCLE.BIN/
 # ============================================================
 # END OF EXCLUSION POLICY
 # ============================================================
+
+# Private validation evidence
+/evidence/
+/.phase4-synthetic.*/
+
+# Internal project governance utilities
+/scripts/check_docs.py
+/scripts/check_phase_gate.py
+/scripts/phase_control.py
+/scripts/phase_status.py

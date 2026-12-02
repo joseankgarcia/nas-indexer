@@ -2,9 +2,9 @@
 
 A self-hosted document indexing pipeline that transforms NAS files into searchable Markdown notes for Obsidian while maintaining the original file hierarchy.
 
-**Status:** Phase 3 complete · Alpha candidate (`v0.1.0-alpha`)
+**Status:** Phase 4 complete and owner-approved · Containerized MVP (`v0.1.0`) · Publication pending
 
-[Architecture](#architecture) · [Features](#features) · [Technology Stack](#technology-stack) · [Getting Started](#getting-started) · [Development Status](#development-status) · [Repository](#repository)
+[Features](#features) · [Technology Stack](#technology-stack) · [Getting Started](#getting-started) · [Development Status](#development-status) · [Repository](#repository)
 
 ## Why This Project?
 
@@ -15,18 +15,18 @@ Large NAS collections are useful for storage but can be difficult to navigate an
 - **Cybersecurity:** Least privilege, fail-closed source validation and read-only source access.
 - **Software engineering:** Modular Python, automated regression testing, atomic publication and crash recovery.
 
-TrueNAS remains the authoritative source. The indexer is designed for one-shot Docker execution on Debian, with local SQLite state and a separate generated vault for Obsidian search and discovery. The diagram represents the intended deployment architecture; container and end-to-end integration remain pending validation.
+TrueNAS remains the authoritative source. The indexer is designed for one-shot Docker Compose execution on Debian, with local SQLite state and a separate generated vault for Obsidian search and discovery. The containerized MVP has completed approved synthetic validation; controlled TrueNAS and Obsidian integration remain separate future phases.
 
 ## Features
 
 - Recursive file discovery, hierarchy preservation and extension-preserving Markdown filenames.
-- Markdown, TXT and DOCX text extraction, with native PDF extraction implemented pending container validation.
-- Metadata-only notes for eligible unsupported or oversized files.
+- Markdown, TXT and DOCX text extraction, with bounded native PDF extraction through Poppler and enforced timeout handling.
+- Metadata-only notes for eligible unsupported, oversized, non-searchable or failed PDF inputs.
 - Configurable directory selection, exclusions and disabled indexing; any invalid or empty selections fail closed.
-- Source identity and filesystem isolation checks, with explicit confirmation for unexpected empty sources and mass removals.
+- Source identity and filesystem isolation checks, including rejection of observable nested mounts and same-filesystem bind mounts, with explicit confirmation for unexpected empty sources and mass removals.
 - Dry-run previews without persistent state or note publication.
 - Incremental synchronization using source metadata fingerprints and versioned SQLite state.
-- Atomic note publication, crash recovery and protection of edited or unmanaged notes.
+- Atomic note publication, crash recovery, concurrent-run locking and protection of edited or unmanaged notes.
 - Retention of missing originals' generated notes with visible warnings, stale-status repair and automatic status restoration when originals return.
 - Bounded document parsing and a non-root, network-isolated container configuration.
 
@@ -36,7 +36,8 @@ TrueNAS remains the authoritative source. The indexer is designed for one-shot D
 
 **Python 3.11+** · **SQLite** · **Docker Compose** · **Poppler** · **Debian** · **TrueNAS / SMB** · **Obsidian** · **Proxmox**
 
-The core application uses Python's standard library. Native PDF extraction uses `pdftotext`, provisioned through the Dockerfile. No GPU is required for the alpha scope.
+The core application uses Python's standard library. <br>
+Native PDF extraction uses Poppler's `pdftotext`, provisioned through the Dockerfile, with metadata-only fallback and bounded input/output. No GPU is required for the containerized MVP.
 
 ## Getting Started
 
@@ -59,13 +60,13 @@ python3 -B -m nas_indexer --help
 ```
 
 > [!IMPORTANT]
-> This is a pre-production application. Docker execution, native PDF runtime behavior, TrueNAS/SMB reliability and Obsidian integration remain unverified. Use synthetic data only until the relevant integration and security checks are complete. Generated notes do not inherit individual SMB file permissions.
+> This is a pre-production application. The containerized MVP and synthetic runtime controls are owner-validated, but GitHub/GHCR publication, TrueNAS/SMB reliability and Obsidian integration remain separate or pending. Use synthetic data only until the relevant integration and security checks are complete. Generated notes do not inherit individual SMB file permissions.
 
 ## Development Status
 
-- **Current stage:** Phase 3 — Application hardening and independent functional acceptance testing complete.
-- **Verification:** 29 passing synthetic regression tests, including missing-source publication, fail-closed empty selection and stale missing-source recovery.
-- **Next stage:** Phase 4 — Isolated Docker validation, including PDF extraction, runtime security, resource limits and recovery.
+- **Current stage:** Phase 4 — Isolated Docker validation complete and formally approved.
+- **Verification:** 62 passing source regression tests; 41 passing automated container checks, zero failures, one intentional nested-mount skip and zero blockers. Owner validation also confirmed PDF behavior, recovery, concurrency protections and nested-mount rejection.
+- **Next stage:** Controlled TrueNAS integration, pending separate authorization.
 - **Production readiness:** Not established.
 
 Development progress, verified improvements and version-specific changes are documented through [GitHub Releases](../../releases).

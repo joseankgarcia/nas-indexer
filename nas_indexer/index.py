@@ -249,12 +249,32 @@ def _eligible(relative, policy):
     return True
 
 
+def _mount_id(fd):
+    """Return Linux's descriptor mount ID, or None when it is not observable."""
+    try:
+        with open(f"/proc/self/fdinfo/{fd}", encoding="ascii") as info:
+            for line in info:
+                if line.startswith("mnt_id:"):
+                    return int(line.split(":", 1)[1].strip())
+    except (OSError, ValueError):
+        return None
+    return None
+
+
 def _discover(source_fd, policy):
     found = []; incomplete = False; counts = Counter()
+    source_mount_id = _mount_id(source_fd)
+    if source_mount_id is None:
+        raise ValueError("source mount identity is unavailable; refusing traversal")
     def onerror(exc):
         nonlocal incomplete; incomplete = True; counts["errors"] += 1; print(f"scan: traversal error: {exc!s}", file=sys.stderr)
     for root, directories, files, fd in os.fwalk(".", dir_fd=source_fd, onerror=onerror):
         if os.fstat(fd).st_dev != os.fstat(source_fd).st_dev:
+            raise ValueError("unapproved nested mount detected below source root")
+        mount_id = _mount_id(fd)
+        if mount_id is None:
+            raise ValueError("nested mount identity is unavailable; refusing traversal")
+        if mount_id != source_mount_id:
             raise ValueError("unapproved nested mount detected below source root")
         directories[:] = sorted(name for name in directories if name not in {".obsidian", ".trash", ".git"} and not os.path.islink(os.path.join(root, name)))
         for name in sorted(files):

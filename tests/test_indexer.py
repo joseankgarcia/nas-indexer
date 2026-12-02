@@ -8,7 +8,10 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
+import nas_indexer.index as index
+import nas_indexer.conversion as conversion
 from nas_indexer.conversion import convert
 
 
@@ -180,6 +183,27 @@ class IndexerTests(unittest.TestCase):
         self.run_indexer(output=nested_output, expected=2)
         self.assertEqual(list(nested_output.iterdir()), [])
 
+    def test_discovery_rejects_same_device_nested_mount_identity(self):
+        nested = self.source / "nested"
+        nested.mkdir()
+        (nested / "external.txt").write_text("external", encoding="utf-8")
+        policy = {"mode": "all", "include": [], "exclude": [], "patterns": [], "extensions": [], "classes": []}
+        source_fd = os.open(self.source, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            with patch.object(index, "_mount_id", side_effect=[41, 41, 42]), self.assertRaisesRegex(ValueError, "unapproved nested mount"):
+                index._discover(source_fd, policy)
+        finally:
+            os.close(source_fd)
+
+    def test_discovery_fails_closed_when_mount_identity_is_unavailable(self):
+        policy = {"mode": "all", "include": [], "exclude": [], "patterns": [], "extensions": [], "classes": []}
+        source_fd = os.open(self.source, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            with patch.object(index, "_mount_id", return_value=None), self.assertRaisesRegex(ValueError, "mount identity is unavailable"):
+                index._discover(source_fd, policy)
+        finally:
+            os.close(source_fd)
+
     def test_refuses_symlink_in_configured_output_path(self):
         alias = self.source.parent / "alias"
         alias.symlink_to(self.source.parent, target_is_directory=True)
@@ -210,6 +234,59 @@ class IndexerTests(unittest.TestCase):
         self.run_indexer("--max-bytes", "20")
         self.assertNotIn(text, (self.output / "large.txt.md").read_text(encoding="utf-8"))
         self.assertNotIn(binary, (self.output / "archive.bin.md").read_text(encoding="utf-8"))
+
+    def test_pdf_extraction_failures_and_empty_text_are_metadata_only(self):
+        cases = (
+            ("failed", ValueError("PDF text extraction failed"), "PDF extraction failed"),
+            ("timed-out", ValueError("PDF text extraction timed out"), "PDF extraction failed"),
+        )
+        for name, error, marker in cases:
+            with self.subTest(name=name), patch.object(conversion, "pdf_executable", return_value="/usr/bin/pdftotext"), patch.object(conversion, "_pdf_text", side_effect=error):
+                classification, body = convert(f"{name}.pdf", io.BytesIO(b"%PDF-1.4 synthetic"), 1024)
+            self.assertEqual(classification, "pdf")
+            self.assertIn("Metadata only", body)
+            self.assertIn(marker, body)
+
+        with patch.object(conversion, "pdf_executable", return_value="/usr/bin/pdftotext"), patch.object(conversion, "_pdf_text", return_value="\n"):
+            classification, body = convert("image-only.pdf", io.BytesIO(b"%PDF-1.4 synthetic"), 1024)
+        self.assertEqual(classification, "pdf")
+        self.assertIn("PDF contains no extractable text", body)
+
+    def test_pdf_extraction_timeout_terminates_and_closes_process(self):
+        read_fd, write_fd = os.pipe()
+
+        class HangingProcess:
+            def __init__(self):
+                self.stdout = os.fdopen(read_fd, "rb")
+                self.killed = False
+                self.closed = False
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                self.stdout.close()
+                self.closed = True
+
+            def poll(self):
+                return -9 if self.killed else None
+
+            def kill(self):
+                self.killed = True
+
+            def wait(self, timeout=None):
+                return -9 if self.killed else None
+
+        process = HangingProcess()
+        try:
+            with patch.object(conversion, "PDF_TIMEOUT_SECONDS", 0.01), patch.object(conversion.subprocess, "Popen", return_value=process):
+                with self.assertRaisesRegex(ValueError, "timed out"):
+                    conversion._pdf_text("/usr/bin/pdftotext", b"%PDF-1.4 synthetic", 1024)
+            self.assertTrue(process.killed)
+            self.assertTrue(process.closed)
+            self.assertIsNotNone(process.poll())
+        finally:
+            os.close(write_fd)
 
     def test_extracts_docx_and_isolates_invalid_documents(self):
         namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
