@@ -2,7 +2,7 @@
 
 A self-hosted document indexing pipeline that transforms NAS files into searchable Markdown notes for Obsidian while maintaining the original file hierarchy.
 
-**Status:** Phase 4 complete and owner-approved · Containerized MVP (`v0.1.0`) · Publication pending
+**Status:** Phase 4 complete and owner-approved · Containerized MVP (`v0.1.0`)
 
 [Features](#features) · [Technology Stack](#technology-stack) · [Getting Started](#getting-started) · [Development Status](#development-status) · [Repository](#repository)
 
