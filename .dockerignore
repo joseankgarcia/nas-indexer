@@ -4,3 +4,6 @@
 !nas_indexer/*.py
 .phase4-synthetic.*/
 phase4-synthetic.*/
+**/__pycache__/
+**/*.pyc
+**/*.pyo

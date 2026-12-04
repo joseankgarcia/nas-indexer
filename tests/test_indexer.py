@@ -396,6 +396,19 @@ class IndexerTests(unittest.TestCase):
         with sqlite3.connect(self.state) as db:
             self.assertEqual(db.execute("SELECT source_status FROM entries WHERE path='agenda.txt'").fetchone(), ("present",))
 
+    def test_expected_source_identity_mismatch_fails_before_state_changes(self):
+        (self.source / "agenda.txt").write_text("Synthetic agenda", encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "nas_indexer", "--source", str(self.source),
+             "--output", str(self.output), "--state", str(self.state),
+             "--expected-source-identity", "0:0"],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("source identity does not match", result.stderr)
+        self.assertFalse(self.state.exists())
+        self.assertEqual(list(self.output.iterdir()), [])
+
     def test_dry_run_does_not_create_state_or_vault_notes(self):
         (self.source / "agenda.txt").write_text("Synthetic agenda", encoding="utf-8")
         self.run_indexer("--dry-run")
